@@ -142,6 +142,17 @@ def test_thread_pool():
     assert all(np.isfinite(b.position).all() for b in bodies)
 
 
+@pytest.mark.skipif(not b2d.WITH_THREADING, reason="threading disabled in this build")
+def test_thread_pool_more_threads_than_available():
+    # in the browser only a few threads can start (PTHREAD_POOL_SIZE); the pool keeps those
+    pool = b2d.ThreadPool(64)
+    assert 1 <= pool.num_threads <= 64
+    world = b2d.World(gravity=(0, -10), thread_pool=pool)
+    bodies = [make_box_body(world, position=(i % 10, 1 + i // 10)) for i in range(100)]
+    step(world, 30)
+    assert all(np.isfinite(b.position).all() for b in bodies)
+
+
 def test_snapshot_roundtrip(world, ground):
     body = make_box_body(world, position=(0, 5))
     step(world, 10)
