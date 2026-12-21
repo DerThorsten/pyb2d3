@@ -7,6 +7,7 @@
 #include <mutex>
 #include <queue>
 #include <stdexcept>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -146,6 +147,7 @@ private:
 
     // helper function to init the thread pool
     void init(const ParallelOptions& options);
+    void start_worker(std::size_t ti);
 
     // need to keep track of threads so we can join them
     std::vector<std::thread> workers;
@@ -165,6 +167,22 @@ inline void ThreadPool::init(const ParallelOptions& options)
 {
     const std::size_t actualNThreads = options.getNumThreads();
     for (std::size_t ti = 0; ti < actualNThreads; ++ti)
+    {
+        // a thread may not start: in the browser (emscripten) only a fixed
+        // number of threads exists (PTHREAD_POOL_SIZE); keep the ones started
+        try
+        {
+            start_worker(ti);
+        }
+        catch (const std::system_error&)
+        {
+            break;
+        }
+    }
+}
+
+inline void ThreadPool::start_worker(const std::size_t ti)
+{
     {
         workers.emplace_back(
             [ti, this]
